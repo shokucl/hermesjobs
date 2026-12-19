@@ -1,19 +1,51 @@
 # Reference Docker Compose configuration for Hermes Agent + Job Copilot.
-# Adjust the image name and volume path to match your Hermes Agent deployment.
+# Supports running isolated 24/7 per-user agents (WhatsApp / Telegram / Discord)
+# without opening any router or firewall ports.
 #
 # Fedora / RHEL / SELinux note:
-#   Keep the `:Z` suffix on the bind mount so the container UID (e.g. 10000:10000)
+#   Keep the `:Z` suffix on bind mounts so the container UID (e.g. 10000:10000)
 #   can read and write persistent files cleanly under enforcing SELinux.
+#
+# First-time setup (run once before `docker compose up -d`):
+#   mkdir -p ./data
+#   docker run -it --rm -e HERMES_HOME=/opt/data -v ./data:/opt/data:Z \
+#     nousresearch/hermes-agent:latest setup
 
 services:
   hermes:
     image: nousresearch/hermes-agent:latest
     container_name: hermes-job-copilot
+    command: ["gateway", "run"]
     restart: unless-stopped
-    volumes:
-      # Persistent Hermes data: skills/, workspace/, .local/bin/typst, .env
-      - ./data:/opt/data:Z
-    env_file:
-      - ./data/.env
     environment:
-      - TZ=America/New_York
+      - HERMES_HOME=/opt/data
+      - TZ=America/Santiago
+    volumes:
+      # Persistent Hermes state: skills/, workspace/, .local/bin/typst, .env, sessions
+      - ./data:/opt/data:Z
+    ports:
+      # Web dashboard bound to localhost only (access remotely via SSH tunnel:
+      #   ssh -L 9119:127.0.0.1:9119 user@your-server)
+      - "127.0.0.1:9119:9119"
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
+  # Multi-user example — duplicate this block per user with a separate folder & port:
+  # hermes-user2:
+  #   image: nousresearch/hermes-agent:latest
+  #   container_name: hermes-user2
+  #   command: ["gateway", "run"]
+  #   restart: unless-stopped
+  #   environment:
+  #     - HERMES_HOME=/opt/data
+  #     - TZ=America/Santiago
+  #   volumes:
+  #     - ./user2:/opt/data:Z
+  #   ports:
+  #     - "127.0.0.1:9120:9119"
+  #   deploy:
+  #     resources:
+  #       limits:
+  #         memory: 1G

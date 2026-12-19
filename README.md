@@ -67,6 +67,7 @@ hermes-job-copilot/
 ├── examples/
 │   ├── sample-digest.md                    # Sample daily digest + "yes/no" interaction
 │   └── sample-notes.md                     # Sample honest gap analysis & recruiter note
+├── setup.sh                                # One-command interactive installer
 ├── .env.example                            # Read-only IMAP env vars template
 ├── .gitignore                              # Protects personal CVs, criteria, logs & PDFs
 └── LICENSE
@@ -78,42 +79,43 @@ hermes-job-copilot/
 
 ### Prerequisites
 - A running [Hermes Agent](https://github.com/NousResearch/hermes-agent) instance (Docker or native Linux) connected to your preferred chat gateway (WhatsApp, Telegram, Discord, or CLI).
+  - *Don't have Hermes running yet?* See [`docker/docker-compose.example.yml`](docker/docker-compose.example.yml) for a ready-to-use 24/7 Docker Compose setup (including Fedora SELinux `:Z` and multi-user isolation).
 - `python3` and `curl` available in the Hermes runtime.
 
-### Option A — Docker Deployment (Recommended)
-
-Assume your Hermes container is named `hermes` and persists state in `/opt/data` (see [`docker/docker-compose.example.yml`](docker/docker-compose.example.yml)):
+### Fast Path — 1-Command Interactive Setup
 
 ```bash
-git clone https://github.com/<your-username>/hermes-job-copilot.git
+git clone https://github.com/shokucl/hermes-job-copilot.git
 cd hermes-job-copilot
+./setup.sh
+```
 
-# 1. Install both skills into /opt/data/skills/ (preserves existing master-cv.md & criteria.md)
+`setup.sh` detects Docker or native installs, installs both skills (`job-hunter` + `cv-tailor`), installs the static Typst binary permanently, verifies 1-page PDF compilation, and optionally writes `JOBS_EMAIL` / `JOBS_APP_PASS` with `chmod 600`.
+
+### Manual Setup (Docker or Native)
+
+<details>
+<summary>Show manual step-by-step commands</summary>
+
+**Docker (container named `hermes`, persistent `/opt/data`):**
+```bash
 ./scripts/install_skills.sh --docker hermes
-
-# 2. Install the static Typst binary permanently into /opt/data/.local/bin/typst
 docker exec -i hermes bash < scripts/install_typst.sh
-
-# 3. Verify the Typst build + 1-page validator works
 docker exec hermes /opt/data/skills/cv-tailor/scripts/build_cv.sh \
   /opt/data/skills/cv-tailor/assets/template.typ /tmp/test-cv.pdf
 docker exec hermes rm -f /tmp/test-cv.pdf
 ```
 
-### Option B — Native Linux Install (`~/.hermes`)
-
+**Native Linux (`~/.hermes`):**
 ```bash
-git clone https://github.com/<your-username>/hermes-job-copilot.git
-cd hermes-job-copilot
-
 ./scripts/install_skills.sh
 ./scripts/install_typst.sh
-
-# Verify compilation
 ~/.hermes/skills/cv-tailor/scripts/build_cv.sh \
   ~/.hermes/skills/cv-tailor/assets/template.typ /tmp/test-cv.pdf
 rm -f /tmp/test-cv.pdf
 ```
+
+</details>
 
 ---
 
@@ -143,11 +145,23 @@ Open [`prompts/setup-cron.md`](prompts/setup-cron.md) and paste the English or S
 
 ---
 
-## Operational Notes (Docker, Fedora & Free-Tier LLMs)
+## Operational Notes (Docker, Fedora, Chat Gateways & LLMs)
 
-- **Fedora / SELinux & container UID permissions:** Hermes Docker images often restrict host bind mounts to an internal UID (e.g., `10000:10000`, `drwx------`). Use `docker exec` (or `install_skills.sh --docker <name>`) rather than editing files directly on the host, and keep `:Z` on the volume mount in Compose.
-- **Persistent Typst binary:** Installing Typst to `/opt/data/.local/bin/typst` ensures it survives Docker image upgrades without needing a custom `Dockerfile`.
-- **LLM rate limits:** Running a full daily digest plus `cv-tailor` involves multiple tool calls per turn. If you hit free-tier daily call caps (e.g., OpenRouter `$0` 50-request limit), configure a higher-allowance provider or fallback model in Hermes (`hermes model` / `hermes fallback add`) and only auto-trigger `cv-tailor` on high-match offers (`>= 80%`).
+### Recommended LLM Providers for Hermes
+Hermes Agent sends **11k–18k tokens** of system prompts and tool schemas on every turn, so not every free-tier API works cleanly:
+
+| Provider | Works well with Hermes Job Copilot? | Notes |
+|---|---|---|
+| **NVIDIA NIM** (`build.nvidia.com`) | **Yes (Free, no card)** | Native in `hermes model`. `nvidia/nemotron-3.5-super-vl-120b-a12b` supports tool calling, images/PDFs, and 1M context (~40 RPM free tier). |
+| **DeepSeek** (`platform.deepseek.com`) | **Yes (Best low-cost stability)** | ~$2 USD prepaid lasts months for personal use, great tool calling, no tight free-tier caps. |
+| **OpenRouter (`$0` balance)** | Limited | Capped at 50 free-model requests/day — multi-step agent turns exhaust it quickly unless you load $10 USD (unlocks 1,000/day on `:free`). |
+| **Groq (Free tier)** | **Not recommended** | Free tier caps at ~8,000 TPM, causing immediate `HTTP 413 Request too large` errors on Hermes' base tool payload. |
+
+### Docker, Fedora & Gateway Tips
+- **Fedora / SELinux & container UID permissions:** Hermes Docker images restrict `/opt/data` bind mounts to an internal UID (e.g., `10000:10000`, `drwx------`). Use `setup.sh` / `docker exec` rather than editing files directly on the host, and keep `:Z` on the volume mount in Compose.
+- **Persistent Typst binary:** Installing Typst to `/opt/data/.local/bin/typst` ensures it survives `docker compose pull` image upgrades without a custom `Dockerfile`.
+- **WhatsApp over SSH:** Always configure an **allowlist** restricted to your own phone number (and self-chat mode if using your personal WhatsApp) so nobody else can run terminal tools on your container. If the terminal QR code wraps on SSH, zoom out briefly (`Ctrl + -`) before scanning.
+- **Optional Git CV Sync:** If you maintain your base CVs in a Git repo (e.g., `OnlineResume`), clone it inside `/opt/data/` via `docker exec` and set its path in `criteria.md` so `job-hunter` runs `git pull --ff-only` automatically before each digest.
 
 ---
 

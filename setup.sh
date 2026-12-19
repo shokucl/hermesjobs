@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+# Interactive one-command installer for Hermes Job Copilot.
+# Installs both skills (job-hunter + cv-tailor), Typst PDF binary, runs a
+# 1-page PDF self-test, and optionally configures read-only IMAP alert vars.
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+echo "=========================================="
+echo "  Hermes Job Copilot — Guided Setup"
+echo "=========================================="
+echo ""
+echo "Where is your Hermes Agent running?"
+echo "  1) Existing Docker container (recommended)"
+echo "  2) Native Linux install (~/.hermes)"
+read -rp "Choose [1/2] (default 1): " MODE
+MODE="${MODE:-1}"
+
+if [ "$MODE" = "1" ]; then
+  if ! command -v docker >/dev/null 2>&1; then
+    echo "ERROR: docker not found in PATH." >&2
+    exit 1
+  fi
+
+  echo ""
+  echo "Running Docker containers:"
+  docker ps --format "  - {{.Names}} ({{.Image}})"
+  echo ""
+  read -rp "Enter your Hermes container name: " CONTAINER
+  if [ -z "$CONTAINER" ]; then
+    echo "ERROR: container name cannot be empty." >&2
+    exit 1
+  fi
+
+  echo ""
+  echo "[1/4] Installing job-hunter & cv-tailor skills into '$CONTAINER'..."
+  "$REPO_ROOT/scripts/install_skills.sh" --docker "$CONTAINER"
+
+  echo ""
+  echo "[2/4] Installing persistent Typst binary into /opt/data/.local/bin/typst..."
+  docker exec -i "$CONTAINER" bash < "$REPO_ROOT/scripts/install_typst.sh"
+
+  echo ""
+  echo "[3/4] Running 1-page PDF self-test..."
+  docker exec "$CONTAINER" /opt/data/skills/cv-tailor/scripts/build_cv.sh \
+    /opt/data/skills/cv-tailor/assets/template.typ /tmp/test-cv.pdf
+  docker exec "$CONTAINER" rm -f /tmp/test-cv.pdf
+
+  echo ""
+  echo "[4/4] Optional: Configure read-only IMAP job alerts (LinkedIn, Indeed, etc.)"
+  read -rp "Configure JOBS_EMAIL & JOBS_APP_PASS now? [y/N]: " CFG_IMAP
+  if [[ "${CFG_IMAP:-n}" =~ ^[Yy]$ ]]; then
+    read -rp "Job alerts email (e.g. alerts@gmail.com): " JOBS_EMAIL
+    read -rsp "16-char Gmail App Password (no spaces): " JOBS_APP_PASS
+    echo ""
+    JOBS_APP_PASS="${JOBS_APP_PASS// /}"
+    docker exec -e "J_EMAIL=$JOBS_EMAIL" -e "J_PASS=$JOBS_APP_PASS" "$CONTAINER" sh -c '
+      touch /opt/data/.env
+      grep -vE "^(JOBS_EMAIL|JOBS_APP_PASS)=" /opt/data/.env > /tmp/.env.new || true
+      printf "JOBS_EMAIL=%s\nJOBS_APP_PASS=%s\n" "$J_EMAIL" "$J_PASS" >> /tmp/.env.new
+      mv /tmp/.env.new /opt/data/.env
+      chmod 600 /opt/data/.env
+      if id hermes >/dev/null 2>&1; then chown hermes:hermes /opt/data/.env; fi
+    '
+    echo "Saved JOBS_EMAIL & JOBS_APP_PASS to /opt/data/.env (mode 600)."
+    read -rp "Restart container '$CONTAINER' now to load .env? [Y/n]: " DO_RESTART
+    if [[ ! "${DO_RESTART:-y}" =~ ^[Nn]$ ]]; then
+      docker restart "$CONTAINER" >/dev/null
+      echo "Restarted '$CONTAINER'."
+    fi
+  fi
+
+  echo ""
+  echo "=========================================="
+  echo "  Setup complete! Remaining manual steps:"
+  echo "=========================================="
+  echo "  1. Edit your Master CV inside the container:"
+  echo "     /opt/data/skills/cv-tailor/references/master-cv.md"
+  echo "  2. Edit your job search filters:"
+  echo "     /opt/data/skills/job-hunter/references/criteria.md"
+  echo "     (Tip: you can also send your CV directly to Hermes in chat and ask"
+  echo "      it to populate master-cv.md and criteria.md for you!)"
+  echo "  3. Paste a prompt from prompts/setup-cron.md into your Hermes chat."
+
+elif [ "$MODE" = "2" ]; then
+  BASE="${HERMES_HOME:-$HOME/.hermes}"
+
+  echo ""
+  echo "[1/4] Installing job-hunter & cv-tailor skills into '$BASE'..."
+  "$REPO_ROOT/scripts/install_skills.sh"
+
+  echo ""
+  echo "[2/4] Installing Typst binary..."
+  "$REPO_ROOT/scripts/install_typst.sh"
+
+  echo ""
+  echo "[3/4] Running 1-page PDF self-test..."
+  "$BASE/skills/cv-tailor/scripts/build_cv.sh" \
+    "$BASE/skills/cv-tailor/assets/template.typ" /tmp/test-cv.pdf
+  rm -f /tmp/test-cv.pdf
+
+  echo ""
+  echo "[4/4] Optional: Configure read-only IMAP job alerts"
+  read -rp "Configure JOBS_EMAIL & JOBS_APP_PASS now? [y/N]: " CFG_IMAP
+  if [[ "${CFG_IMAP:-n}" =~ ^[Yy]$ ]]; then
+    read -rp "Job alerts email: " JOBS_EMAIL
+    read -rsp "16-char Gmail App Password (no spaces): " JOBS_APP_PASS
+    echo ""
+    JOBS_APP_PASS="${JOBS_APP_PASS// /}"
+    touch "$BASE/.env"
+    grep -vE "^(JOBS_EMAIL|JOBS_APP_PASS)=" "$BASE/.env" > "$BASE/.env.tmp" || true
+    printf "JOBS_EMAIL=%s\nJOBS_APP_PASS=%s\n" "$JOBS_EMAIL" "$JOBS_APP_PASS" >> "$BASE/.env.tmp"
+    mv "$BASE/.env.tmp" "$BASE/.env"
+    chmod 600 "$BASE/.env"
+    echo "Saved JOBS_EMAIL & JOBS_APP_PASS to $BASE/.env (mode 600)."
+  fi
+
+  echo ""
+  echo "=========================================="
+  echo "  Setup complete! Remaining manual steps:"
+  echo "=========================================="
+  echo "  1. Fill in: $BASE/skills/cv-tailor/references/master-cv.md"
+  echo "  2. Fill in: $BASE/skills/job-hunter/references/criteria.md"
+  echo "  3. Paste a prompt from prompts/setup-cron.md into your Hermes chat."
+else
+  echo "Invalid choice: $MODE" >&2
+  exit 1
+fi
