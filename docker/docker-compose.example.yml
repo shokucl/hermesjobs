@@ -1,0 +1,19 @@
+# Reference Docker Compose configuration for Hermes Agent + Job Copilot.
+# Adjust the image name and volume path to match your Hermes Agent deployment.
+#
+# Fedora / RHEL / SELinux note:
+#   Keep the `:Z` suffix on the bind mount so the container UID (e.g. 10000:10000)
+#   can read and write persistent files cleanly under enforcing SELinux.
+
+services:
+  hermes:
+    image: nousresearch/hermes-agent:latest
+    container_name: hermes-job-copilot
+    restart: unless-stopped
+    volumes:
+      # Persistent Hermes data: skills/, workspace/, .local/bin/typst, .env
+      - ./data:/opt/data:Z
+    env_file:
+      - ./data/.env
+    environment:
+      - TZ=America/New_York

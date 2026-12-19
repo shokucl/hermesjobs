@@ -1,0 +1,30 @@
+# Personal secrets & environment
+.env
+.env.*
+!.env.example
+
+# Personal CV, search criteria & runtime tracking data
+skills/cv-tailor/references/master-cv.md
+skills/job-hunter/references/criteria.md
+seen_jobs.json
+ofertas_vistas.json
+applications.csv
+postulaciones.csv
+
+# Generated CVs & build outputs
+generated-cvs/
+cvs-generados/
+*.pdf
+*.png
+!docs/*.png
+
+# Docker runtime data
+docker/data/
+
+# Python / OS / Editor artifacts
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
+Thumbs.db
+.vscode/
