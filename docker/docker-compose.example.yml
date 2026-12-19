@@ -1,4 +1,4 @@
-# Reference Docker Compose configuration for Hermes Agent + Job Copilot.
+# Reference Docker Compose configuration for Hermes Agent + HermesJobs.
 # Supports running isolated 24/7 per-user agents (WhatsApp / Telegram / Discord)
 # without opening any router or firewall ports.
 #
@@ -14,7 +14,7 @@
 services:
   hermes:
     image: nousresearch/hermes-agent:latest
-    container_name: hermes-job-copilot
+    container_name: hermesjobs
     command: ["gateway", "run"]
     restart: unless-stopped
     environment:

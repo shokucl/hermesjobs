@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Interactive one-command installer for Hermes Job Copilot.
+# Interactive one-command installer for HermesJobs.
 # Installs both skills (job-hunter + cv-tailor), Typst PDF binary, runs a
 # 1-page PDF self-test, and optionally configures read-only IMAP alert vars.
 set -euo pipefail
@@ -7,7 +7,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 echo "=========================================="
-echo "  Hermes Job Copilot — Guided Setup"
+echo "  HermesJobs — Guided Setup"
 echo "=========================================="
 echo ""
 echo "Where is your Hermes Agent running?"

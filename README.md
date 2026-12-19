@@ -1,4 +1,4 @@
-# Hermes Job Copilot
+# HermesJobs
 
 A **human-in-the-loop job search & ATS CV-tailoring skill pack** for [Hermes Agent](https://github.com/NousResearch/hermes-agent).
 
@@ -13,7 +13,7 @@ It combines two modular Agent Skills (`job-hunter` and `cv-tailor`) plus a zero-
 
 ## Why Human-in-the-Loop?
 
-Auto-apply bots get accounts banned, break on CAPTCHAs, and spam recruiters with hallucinated resumes. **Hermes Job Copilot** automates the tedious 90% (filtering, deduplicating, keyword alignment, PDF typesetting, application tracking) while keeping **you** in control of every submission:
+Auto-apply bots get accounts banned, break on CAPTCHAs, and spam recruiters with hallucinated resumes. **HermesJobs** automates the tedious 90% (filtering, deduplicating, keyword alignment, PDF typesetting, application tracking) while keeping **you** in control of every submission:
 
 - **Zero fabrication:** `cv-tailor` selects and reframes *only* facts documented in your `master-cv.md` and explicitly lists missing requirements as **honest gaps**.
 - **Strict 1-page enforcement:** `build_cv.sh` compiles with Typst and validates the exact page count via lightweight 36-PPI rasterization (no `pdfinfo` or TeX Live required). If a draft overflows to 2 pages, it exits with code `2` (`WARNING_OVERFLOW`) so Hermes trims and recompiles automatically.
@@ -41,7 +41,7 @@ flowchart LR
 ## Repository Structure
 
 ```text
-hermes-job-copilot/
+hermesjobs/
 ├── skills/
 │   ├── job-hunter/
 │   │   ├── SKILL.md                        # Daily digest, scoring & yes/no workflow
@@ -85,8 +85,8 @@ hermes-job-copilot/
 ### Fast Path — 1-Command Interactive Setup
 
 ```bash
-git clone https://github.com/shokucl/hermes-job-copilot.git
-cd hermes-job-copilot
+git clone https://github.com/shokucl/hermesjobs.git
+cd hermesjobs
 ./setup.sh
 ```
 
@@ -150,7 +150,7 @@ Open [`prompts/setup-cron.md`](prompts/setup-cron.md) and paste the English or S
 ### Recommended LLM Providers for Hermes
 Hermes Agent sends **11k–18k tokens** of system prompts and tool schemas on every turn, so not every free-tier API works cleanly:
 
-| Provider | Works well with Hermes Job Copilot? | Notes |
+| Provider | Works well with HermesJobs? | Notes |
 |---|---|---|
 | **NVIDIA NIM** (`build.nvidia.com`) | **Yes (Free, no card)** | Native in `hermes model`. `nvidia/nemotron-3.5-super-vl-120b-a12b` supports tool calling, images/PDFs, and 1M context (~40 RPM free tier). |
 | **DeepSeek** (`platform.deepseek.com`) | **Yes (Best low-cost stability)** | ~$2 USD prepaid lasts months for personal use, great tool calling, no tight free-tier caps. |
