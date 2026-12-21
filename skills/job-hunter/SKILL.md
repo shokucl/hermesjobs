@@ -28,6 +28,8 @@ Resolve `HERMES_DATA` as `/opt/data` (Docker) if it exists, otherwise
   `$HERMES_DATA/skills/cv-tailor/references/master-cv.md`
 - **Optional IMAP alert fetcher (read-only):**
   `$HERMES_DATA/skills/job-hunter/scripts/fetch_job_alerts.py`
+- **Local job detail extractor (redirects, LinkedIn guest, JSON-LD):**
+  `$HERMES_DATA/skills/job-hunter/scripts/extract_job.py`
 - **Deduplication ledger:**
   `$HERMES_DATA/workspace/seen_jobs.json`
 - **Application tracker:**
@@ -66,7 +68,18 @@ Resolve `HERMES_DATA` as `/opt/data` (Docker) if it exists, otherwise
      emails (LinkedIn alerts, Indeed, GetOnBoard, ChileTrabajos, BNE,
      Trabajando.cl, etc.).
    - **Source B (Public web search):** Supplement with public searches across
-     the portals listed in `criteria.md`.
+     the portals listed in `criteria.md`. Avoid meta-aggregators with heavy
+     redirect chains (e.g., Jooble) as primary sources.
+   - **Cascade detail extraction (for full description, posting date & redirect resolution):**
+     1. Run `python3 "$HERMES_DATA/skills/job-hunter/scripts/extract_job.py" "<url>"`
+        first — resolves tracking redirects (e.g., `/go/v1/...`), fetches
+        LinkedIn's lightweight guest endpoint for numeric job IDs, and parses
+        schema.org `JobPosting` JSON-LD without browser overhead.
+     2. Only if `extract_job.py` returns `"needs_browser": true` or `ok: false`,
+        call `web_extract` (requires `web.extract_backend` set to `tavily`,
+        `firecrawl`, `exa`, or `parallel` — not `ddgs`) on `canonical_url`.
+     3. Only if both return empty/incomplete content (JS-only SPAs), fall back
+        to `browser_exec`.
 4. **Filter & Score:**
    - Discard any URL already present in `seen_jobs.json`.
    - Apply all hard filters and exclusions from `criteria.md`.

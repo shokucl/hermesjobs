@@ -55,12 +55,16 @@ if [ "$MODE" = "1" ]; then
     echo ""
     JOBS_APP_PASS="${JOBS_APP_PASS// /}"
     docker exec -e "J_EMAIL=$JOBS_EMAIL" -e "J_PASS=$JOBS_APP_PASS" "$CONTAINER" sh -c '
+      umask 077
       touch /opt/data/.env
-      grep -vE "^(JOBS_EMAIL|JOBS_APP_PASS)=" /opt/data/.env > /tmp/.env.new || true
-      printf "JOBS_EMAIL=%s\nJOBS_APP_PASS=%s\n" "$J_EMAIL" "$J_PASS" >> /tmp/.env.new
-      mv /tmp/.env.new /opt/data/.env
+      tmp="/opt/data/.env.tmp.$$"
+      grep -vE "^(JOBS_EMAIL|JOBS_APP_PASS)=" /opt/data/.env > "$tmp" || true
+      printf "JOBS_EMAIL=%s\nJOBS_APP_PASS=%s\n" "$J_EMAIL" "$J_PASS" >> "$tmp"
+      mv "$tmp" /opt/data/.env
       chmod 600 /opt/data/.env
-      if id hermes >/dev/null 2>&1; then chown hermes:hermes /opt/data/.env; fi
+      if id hermes >/dev/null 2>&1 && [ "$(id -u)" -eq 0 ]; then
+        chown hermes:hermes /opt/data/.env
+      fi
     '
     echo "Saved JOBS_EMAIL & JOBS_APP_PASS to /opt/data/.env (mode 600)."
     read -rp "Restart container '$CONTAINER' now to load .env? [Y/n]: " DO_RESTART
@@ -107,11 +111,15 @@ elif [ "$MODE" = "2" ]; then
     read -rsp "16-char Gmail App Password (no spaces): " JOBS_APP_PASS
     echo ""
     JOBS_APP_PASS="${JOBS_APP_PASS// /}"
-    touch "$BASE/.env"
-    grep -vE "^(JOBS_EMAIL|JOBS_APP_PASS)=" "$BASE/.env" > "$BASE/.env.tmp" || true
-    printf "JOBS_EMAIL=%s\nJOBS_APP_PASS=%s\n" "$JOBS_EMAIL" "$JOBS_APP_PASS" >> "$BASE/.env.tmp"
-    mv "$BASE/.env.tmp" "$BASE/.env"
-    chmod 600 "$BASE/.env"
+    (
+      umask 077
+      touch "$BASE/.env"
+      tmp="$BASE/.env.tmp.$$"
+      grep -vE "^(JOBS_EMAIL|JOBS_APP_PASS)=" "$BASE/.env" > "$tmp" || true
+      printf "JOBS_EMAIL=%s\nJOBS_APP_PASS=%s\n" "$JOBS_EMAIL" "$JOBS_APP_PASS" >> "$tmp"
+      mv "$tmp" "$BASE/.env"
+      chmod 600 "$BASE/.env"
+    )
     echo "Saved JOBS_EMAIL & JOBS_APP_PASS to $BASE/.env (mode 600)."
   fi
 

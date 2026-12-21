@@ -48,7 +48,8 @@ hermesjobs/
 │   │   ├── references/
 │   │   │   └── criteria.example.md         # Copy to criteria.md (gitignored)
 │   │   └── scripts/
-│   │       └── fetch_job_alerts.py         # Stdlib-only, read-only IMAP alert fetcher
+│   │       ├── fetch_job_alerts.py         # Stdlib-only, read-only IMAP alert fetcher
+│   │       └── extract_job.py              # Stdlib-only redirect, LinkedIn guest & JSON-LD extractor
 │   └── cv-tailor/
 │       ├── SKILL.md                        # Zero-fabrication & 1-page tailoring rules
 │       ├── assets/
@@ -161,7 +162,8 @@ Hermes Agent sends **11k–18k tokens** of system prompts and tool schemas on ev
 - **Fedora / SELinux & container UID permissions:** Hermes Docker images restrict `/opt/data` bind mounts to an internal UID (e.g., `10000:10000`, `drwx------`). Use `setup.sh` / `docker exec` rather than editing files directly on the host, and keep `:Z` on the volume mount in Compose.
 - **Persistent Typst binary:** Installing Typst to `/opt/data/.local/bin/typst` ensures it survives `docker compose pull` image upgrades without a custom `Dockerfile`.
 - **WhatsApp over SSH:** Always configure an **allowlist** restricted to your own phone number (and self-chat mode if using your personal WhatsApp) so nobody else can run terminal tools on your container. If the terminal QR code wraps on SSH, zoom out briefly (`Ctrl + -`) before scanning.
-- **Optional Git CV Sync:** If you maintain your base CVs in a Git repo (e.g., `OnlineResume`), clone it inside `/opt/data/` via `docker exec` and set its path in `criteria.md` so `job-hunter` runs `git pull --ff-only` automatically before each digest.
+- **Optional Git CV Sync:** If you maintain your base CVs in a Git repo (e.g., `OnlineResume`), clone it inside `/opt/data/` via `docker exec` (with `chown -R hermes:hermes /opt/data/OnlineResume` so `git pull` can write `.git/FETCH_HEAD`) and set its path in `criteria.md` so `job-hunter` runs `git pull --ff-only` automatically before each digest.
+- **Web Extraction & Provider Fallbacks:** DuckDuckGo (`ddgs`) is search-only and cannot power `web_extract`. Split your backends in `/opt/data/config.yaml` (`web.search_backend: ddgs` + `web.extract_backend: tavily` or `firecrawl`), keep `extract_job.py` as the fast zero-credit first step for job URLs, and configure a backup LLM chain (`hermes fallback add`) so transient provider 503/overload errors never stall daily digests.
 
 ---
 

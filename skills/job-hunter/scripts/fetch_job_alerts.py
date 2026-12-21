@@ -34,11 +34,19 @@ DEFAULT_SENDERS = (
     "chiletrabajos.cl",
     "trabajando.cl",
     "bne.cl",
+    "laborum.cl",
     "computrabajo.com",
+    "firstjob.me",
     "infojobs.net",
     "wellfound.com",
     "greenhouse.io",
     "lever.co",
+    "bhp.com",
+    "codelco.cl",
+    "sqm.com",
+    "airavirtual.com",
+    "successfactors",
+    "myworkdayjobs.com",
 )
 
 URL_RE = re.compile(r"https?://[^\s\"'<>)\]]+")
@@ -71,13 +79,23 @@ def load_dotenv_fallback() -> None:
             continue
 
 
+def safe_decode(raw: bytes, charset: str | None) -> str:
+    enc = (charset or "utf-8").strip().lower()
+    if not enc or enc in ("unknown-8bit", "x-unknown", "default"):
+        enc = "utf-8"
+    try:
+        return raw.decode(enc, errors="replace")
+    except LookupError:
+        return raw.decode("utf-8", errors="replace")
+
+
 def decode_mime_header(value: str | None) -> str:
     if not value:
         return ""
     parts = []
     for chunk, charset in decode_header(value):
         if isinstance(chunk, bytes):
-            parts.append(chunk.decode(charset or "utf-8", errors="replace"))
+            parts.append(safe_decode(chunk, charset))
         else:
             parts.append(chunk)
     return "".join(parts).strip()
@@ -103,7 +121,7 @@ def extract_body_and_links(msg: email.message.Message) -> tuple[str, list[str]]:
             if not payload:
                 continue
             charset = part.get_content_charset() or "utf-8"
-            decoded = payload.decode(charset, errors="replace")
+            decoded = safe_decode(payload, charset)
             if ctype == "text/plain":
                 text_chunks.append(decoded)
             elif ctype == "text/html":
@@ -112,7 +130,7 @@ def extract_body_and_links(msg: email.message.Message) -> tuple[str, list[str]]:
         payload = msg.get_payload(decode=True)
         if payload:
             charset = msg.get_content_charset() or "utf-8"
-            decoded = payload.decode(charset, errors="replace")
+            decoded = safe_decode(payload, charset)
             if msg.get_content_type() == "text/html":
                 html_chunks.append(decoded)
             else:
@@ -159,7 +177,13 @@ def fetch_alerts(
             "Missing JOBS_EMAIL or JOBS_APP_PASS. Set them in your environment or Hermes .env."
         )
 
-    since_str = (dt.date.today() - dt.timedelta(days=days)).strftime("%d-%b-%Y")
+    since_date = dt.date.today() - dt.timedelta(days=days)
+    # RFC 3501 IMAP SINCE requires English month abbreviations regardless of system locale
+    imap_months = (
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    )
+    since_str = f"{since_date.day:02d}-{imap_months[since_date.month - 1]}-{since_date.year}"
     results: list[dict[str, Any]] = []
 
     with imaplib.IMAP4_SSL(imap_host, imap_port) as conn:

@@ -29,10 +29,12 @@ install_native() {
 
   cp "$REPO_ROOT/skills/job-hunter/SKILL.md" "$base/skills/job-hunter/SKILL.md"
   cp "$REPO_ROOT/skills/job-hunter/scripts/fetch_job_alerts.py" "$base/skills/job-hunter/scripts/fetch_job_alerts.py"
+  cp "$REPO_ROOT/skills/job-hunter/scripts/extract_job.py" "$base/skills/job-hunter/scripts/extract_job.py"
   cp "$REPO_ROOT/skills/job-hunter/references/criteria.example.md" "$base/skills/job-hunter/references/criteria.example.md"
 
   chmod +x "$base/skills/cv-tailor/scripts/build_cv.sh" \
-           "$base/skills/job-hunter/scripts/fetch_job_alerts.py"
+           "$base/skills/job-hunter/scripts/fetch_job_alerts.py" \
+           "$base/skills/job-hunter/scripts/extract_job.py"
 
   # Seed user-editable files only if they do not exist yet
   if [ ! -f "$base/skills/cv-tailor/references/master-cv.md" ]; then
@@ -66,16 +68,18 @@ install_docker() {
 
   docker cp "$REPO_ROOT/skills/job-hunter/SKILL.md" "$c:/opt/data/skills/job-hunter/SKILL.md"
   docker cp "$REPO_ROOT/skills/job-hunter/scripts/fetch_job_alerts.py" "$c:/opt/data/skills/job-hunter/scripts/fetch_job_alerts.py"
+  docker cp "$REPO_ROOT/skills/job-hunter/scripts/extract_job.py" "$c:/opt/data/skills/job-hunter/scripts/extract_job.py"
   docker cp "$REPO_ROOT/skills/job-hunter/references/criteria.example.md" "$c:/opt/data/skills/job-hunter/references/criteria.example.md"
 
   docker exec "$c" sh -c '
     chmod +x /opt/data/skills/cv-tailor/scripts/build_cv.sh \
-             /opt/data/skills/job-hunter/scripts/fetch_job_alerts.py
+             /opt/data/skills/job-hunter/scripts/fetch_job_alerts.py \
+             /opt/data/skills/job-hunter/scripts/extract_job.py
     [ -f /opt/data/skills/cv-tailor/references/master-cv.md ] || \
       cp /opt/data/skills/cv-tailor/references/master-cv.example.md /opt/data/skills/cv-tailor/references/master-cv.md
     [ -f /opt/data/skills/job-hunter/references/criteria.md ] || \
       cp /opt/data/skills/job-hunter/references/criteria.example.md /opt/data/skills/job-hunter/references/criteria.md
-    if id hermes >/dev/null 2>&1; then
+    if id hermes >/dev/null 2>&1 && [ "$(id -u)" -eq 0 ]; then
       chown -R hermes:hermes /opt/data/skills/cv-tailor /opt/data/skills/job-hunter /opt/data/workspace/generated-cvs
     fi
   '
