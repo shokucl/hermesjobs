@@ -3,24 +3,26 @@ name: job-hunter
 description: >-
   Discover, deduplicate, and score job openings from public job boards and
   optional read-only IMAP alert emails against user criteria, deliver a daily
-  numbered digest, and run a human-in-the-loop yes/no workflow that triggers
-  cv-tailor and logs applications. Supports English and Spanish job markets.
+  or on-demand numbered digest, proactively trigger cv-tailor with direct PDF
+  delivery whenever the user shows intent to apply, log applications, and prune
+  old generated CV files automatically. Supports English and Spanish job markets.
 license: MIT
 compatibility: "Requires python3; pairs with cv-tailor skill for tailored PDFs"
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Job Hunter Skill
 
 Automated, human-in-the-loop job discovery and application tracking for Hermes
 Agent. Designed to surface high-signal roles without spamming applications or
-violating job board terms of service.
+violating job board terms of service — works both on a 24/7 server with chat
+gateways (WhatsApp/Telegram/Discord) and locally on a laptop via `hermes` CLI.
 
 ## Paths & Files
 
-Resolve `HERMES_DATA` as `/opt/data` (Docker) if it exists, otherwise
-`$HOME/.hermes`.
+Resolve `HERMES_DATA` as `$HERMES_HOME` if set, otherwise `/opt/data` (Docker)
+if it exists, otherwise `$HOME/.hermes` (local native).
 
 - **Search criteria & hard filters:**
   `$HERMES_DATA/skills/job-hunter/references/criteria.md`
@@ -30,6 +32,8 @@ Resolve `HERMES_DATA` as `/opt/data` (Docker) if it exists, otherwise
   `$HERMES_DATA/skills/job-hunter/scripts/fetch_job_alerts.py`
 - **Local job detail extractor (redirects, LinkedIn guest, JSON-LD):**
   `$HERMES_DATA/skills/job-hunter/scripts/extract_job.py`
+- **Generated CV cleanup script (lifecycle pruning):**
+  `$HERMES_DATA/skills/cv-tailor/scripts/cleanup_cvs.py`
 - **Deduplication ledger:**
   `$HERMES_DATA/workspace/seen_jobs.json`
 - **Application tracker:**
@@ -52,10 +56,18 @@ Resolve `HERMES_DATA` as `/opt/data` (Docker) if it exists, otherwise
    soft constraint in a separate **Exceptions** section rather than mixing them
    into the main list.
 
-## Daily Digest Procedure
+## Daily (or On-Demand) Digest Procedure
 
-1. **Optional CV Sync:** If `criteria.md` specifies a Git repo for base CVs,
-   run `git -C <repo_path> pull --ff-only` first.
+1. **Housekeeping & Optional CV Sync:**
+   - Clean up temporary CV folders from previous applications so generated PDFs
+     never pile up forever (uses `applications.csv` + `seen_jobs.json` plus a
+     default 3-day TTL for unconfirmed drafts; honor any custom `--max-age-days`
+     configured in `criteria.md`):
+     ```bash
+     python3 "$HERMES_DATA/skills/cv-tailor/scripts/cleanup_cvs.py"
+     ```
+   - If `criteria.md` specifies a Git repo for base CVs, run
+     `git -C <repo_path> pull --ff-only`.
 2. **Load Context:** Read `criteria.md`, `master-cv.md`, and `seen_jobs.json`
    (create `seen_jobs.json` as `{"seen": {}}` if missing).
 3. **Collect Candidates:**
@@ -100,33 +112,58 @@ Resolve `HERMES_DATA` as `/opt/data` (Docker) if it exists, otherwise
      - **Direct link**
    - Put any exceptional out-of-criteria roles in a separate **Exceptions**
      section at the bottom.
-   - End with a short prompt: *"Reply `yes <number>` to tailor your CV & prep
-     the application, or `no <numbers>` to dismiss."*
+   - End with a short prompt: *"Reply `yes <number>` (or tell me which one
+     you'll apply to) to get your tailored 1-page PDF CV right here, or `no
+     <numbers>` to dismiss."*
    - If zero new relevant jobs were found, send a brief 1-line "no new matches
      today" update (or stay quiet if `criteria.md` prefers silent empty runs).
 
-## Interactive "Yes / No" Workflow
+## Interactive Workflow
 
-### When the user replies `no <numbers>` (or `descártalas`):
+### When the user dismisses offers (`no <numbers>`, `descártalas`):
 - Update those entries in `seen_jobs.json` to `"status": "dismissed"` (optionally
   storing the user's reason to improve future filtering).
 - Confirm briefly in 1 line.
 
-### When the user replies `yes <number>` (or `sí <number>`):
-1. Retrieve the job details (fetch the full posting text if only a summary was
-   stored).
-2. **Trigger `cv-tailor`:** Generate the tailored 1-page ATS PDF (`CV_<Company>.pdf`)
-   and `notes.md` in the job's language (ES or EN).
-3. **Prepare application kit:**
+### When the user expresses OR implies intent to apply:
+Trigger this flow **automatically without waiting for the user to ask for a PDF**
+whenever the user:
+- Replies `yes <number>` / `sí <number>` / `dale con la <number>`, OR
+- Implies they plan to apply to a digest item (e.g., *"voy a postular a la 1"*,
+  *"me tinca la 2"*, *"me interesa la de Metalpren"*, *"postularé a esa"*,
+  *"I'll apply to #1"*, *"interested in #2"*), OR
+- Shares a new job posting URL/text indicating they want to apply (e.g.,
+  *"mira esta oferta, voy a postular"*, *"revisa esta para postular"*).
+
+Steps (execute in one turn):
+1. Retrieve full job details (using the `extract_job.py` cascade if only a
+   summary or URL was provided).
+2. **Trigger `cv-tailor` proactively:** Tailor and compile the strict 1-page
+   ATS PDF (`CV_<Company>.pdf`) and `notes.md` in the job's language (ES or EN).
+3. **Deliver the PDF directly in chat:** Include a standalone bare line with
+   the exact absolute path (NO backticks, NO code blocks, NO quotes):
+
+   MEDIA:/absolute/path/to/CV_<Company>.pdf
+
+4. **Prepare concise application kit:**
    - Direct apply link (or recruiter email if listed).
    - Tailored cover note / email draft (3–5 lines).
    - Suggested answers to common screening questions + key points to highlight.
    - Real skill gaps to keep in mind.
-4. **Email applications (only if posting gives an email address):**
+5. **Email applications (only if posting gives an email address):**
    - Present the complete email draft + PDF filename and ask for explicit
      confirmation (`"Confirm send?"`) before sending anything.
-5. **Log the application:**
+6. **Log the application automatically:**
    - Append a row to `$HERMES_DATA/workspace/applications.csv` with headers:
      `date,company,role,portal,url,match_pct,cv_file,status,notes`
-   - Update the job's status in `seen_jobs.json` to `"applied"` (or
-     `"prepared"` until the user confirms submission).
+   - Store the exact `CV_<Company>.pdf` path in `cv_file` and set `status` to
+     `prepared` (or `applied` if the user says they already submitted).
+   - Update the job's status in `seen_jobs.json` to `"prepared"` (or
+     `"applied"`), storing `cv_file`.
+
+### When the user confirms submission (`ya postulé`, `postulado`, `applied`, `enviada`):
+- Update the matching row in `$HERMES_DATA/workspace/applications.csv` to
+  `status=applied` (or `postulado`) and update `seen_jobs.json` to
+  `"status": "applied"`.
+- Confirm in 1 line; the temporary CV folder will be pruned automatically on
+  the next `cleanup_cvs.py` / cron run.

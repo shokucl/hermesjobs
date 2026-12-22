@@ -9,11 +9,13 @@ fi
 IN="$1"
 OUT="$2"
 
-# Resolve Typst binary (Docker persistent path, user local bin, or PATH)
+# Resolve Typst binary (explicit override, Docker persistent path, HERMES_HOME, user local bin, or PATH)
 if [ -n "${TYPST_BIN:-}" ] && [ -x "$TYPST_BIN" ]; then
   TYPST="$TYPST_BIN"
 elif [ -x "/opt/data/.local/bin/typst" ]; then
   TYPST="/opt/data/.local/bin/typst"
+elif [ -n "${HERMES_HOME:-}" ] && [ -x "$HERMES_HOME/.local/bin/typst" ]; then
+  TYPST="$HERMES_HOME/.local/bin/typst"
 elif [ -x "$HOME/.local/bin/typst" ]; then
   TYPST="$HOME/.local/bin/typst"
 elif command -v typst >/dev/null 2>&1; then

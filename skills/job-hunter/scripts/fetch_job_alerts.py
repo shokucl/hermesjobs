@@ -57,11 +57,17 @@ WS_RE = re.compile(r"\s+")
 
 def load_dotenv_fallback() -> None:
     """Load JOBS_* variables from Hermes .env if not already in environment."""
-    candidates = [
-        Path("/opt/data/.env"),
-        Path.home() / ".hermes" / ".env",
-        Path(".env"),
-    ]
+    candidates: list[Path] = []
+    hermes_home = os.environ.get("HERMES_HOME", "").strip()
+    if hermes_home:
+        candidates.append(Path(hermes_home).expanduser() / ".env")
+    candidates.extend(
+        [
+            Path("/opt/data/.env"),
+            Path.home() / ".hermes" / ".env",
+            Path(".env"),
+        ]
+    )
     for env_path in candidates:
         if not env_path.is_file():
             continue

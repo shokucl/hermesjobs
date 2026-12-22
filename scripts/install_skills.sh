@@ -2,7 +2,8 @@
 # Install job-hunter and cv-tailor skills into Hermes Agent.
 #
 # Usage:
-#   ./scripts/install_skills.sh                     # Native (~/.hermes)
+#   ./scripts/install_skills.sh                     # Local / Native (~/.hermes or $HERMES_HOME)
+#   ./scripts/install_skills.sh --local             # Alias for local / native install
 #   ./scripts/install_skills.sh --docker CONTAINER  # Docker container (/opt/data)
 set -euo pipefail
 
@@ -11,6 +12,11 @@ CONTAINER=""
 
 if [ "${1:-}" = "--docker" ]; then
   CONTAINER="${2:?Pass the Docker container name, e.g. --docker hermes}"
+elif [ "${1:-}" = "--local" ] || [ -z "${1:-}" ]; then
+  CONTAINER=""
+else
+  echo "Usage: $0 [--local | --docker CONTAINER]" >&2
+  exit 1
 fi
 
 install_native() {
@@ -25,6 +31,7 @@ install_native() {
   cp "$REPO_ROOT/skills/cv-tailor/SKILL.md" "$base/skills/cv-tailor/SKILL.md"
   cp "$REPO_ROOT/skills/cv-tailor/assets/template.typ" "$base/skills/cv-tailor/assets/template.typ"
   cp "$REPO_ROOT/skills/cv-tailor/scripts/build_cv.sh" "$base/skills/cv-tailor/scripts/build_cv.sh"
+  cp "$REPO_ROOT/skills/cv-tailor/scripts/cleanup_cvs.py" "$base/skills/cv-tailor/scripts/cleanup_cvs.py"
   cp "$REPO_ROOT/skills/cv-tailor/references/master-cv.example.md" "$base/skills/cv-tailor/references/master-cv.example.md"
 
   cp "$REPO_ROOT/skills/job-hunter/SKILL.md" "$base/skills/job-hunter/SKILL.md"
@@ -33,17 +40,18 @@ install_native() {
   cp "$REPO_ROOT/skills/job-hunter/references/criteria.example.md" "$base/skills/job-hunter/references/criteria.example.md"
 
   chmod +x "$base/skills/cv-tailor/scripts/build_cv.sh" \
+           "$base/skills/cv-tailor/scripts/cleanup_cvs.py" \
            "$base/skills/job-hunter/scripts/fetch_job_alerts.py" \
            "$base/skills/job-hunter/scripts/extract_job.py"
 
   # Seed user-editable files only if they do not exist yet
   if [ ! -f "$base/skills/cv-tailor/references/master-cv.md" ]; then
-    cp "$base/skills/cv-tailor/references/master-cv.example.md" \
+    cp "$REPO_ROOT/skills/cv-tailor/references/master-cv.example.md" \
        "$base/skills/cv-tailor/references/master-cv.md"
     echo "Created starter: $base/skills/cv-tailor/references/master-cv.md"
   fi
   if [ ! -f "$base/skills/job-hunter/references/criteria.md" ]; then
-    cp "$base/skills/job-hunter/references/criteria.example.md" \
+    cp "$REPO_ROOT/skills/job-hunter/references/criteria.example.md" \
        "$base/skills/job-hunter/references/criteria.md"
     echo "Created starter: $base/skills/job-hunter/references/criteria.md"
   fi
@@ -64,6 +72,7 @@ install_docker() {
   docker cp "$REPO_ROOT/skills/cv-tailor/SKILL.md" "$c:/opt/data/skills/cv-tailor/SKILL.md"
   docker cp "$REPO_ROOT/skills/cv-tailor/assets/template.typ" "$c:/opt/data/skills/cv-tailor/assets/template.typ"
   docker cp "$REPO_ROOT/skills/cv-tailor/scripts/build_cv.sh" "$c:/opt/data/skills/cv-tailor/scripts/build_cv.sh"
+  docker cp "$REPO_ROOT/skills/cv-tailor/scripts/cleanup_cvs.py" "$c:/opt/data/skills/cv-tailor/scripts/cleanup_cvs.py"
   docker cp "$REPO_ROOT/skills/cv-tailor/references/master-cv.example.md" "$c:/opt/data/skills/cv-tailor/references/master-cv.example.md"
 
   docker cp "$REPO_ROOT/skills/job-hunter/SKILL.md" "$c:/opt/data/skills/job-hunter/SKILL.md"
@@ -73,6 +82,7 @@ install_docker() {
 
   docker exec "$c" sh -c '
     chmod +x /opt/data/skills/cv-tailor/scripts/build_cv.sh \
+             /opt/data/skills/cv-tailor/scripts/cleanup_cvs.py \
              /opt/data/skills/job-hunter/scripts/fetch_job_alerts.py \
              /opt/data/skills/job-hunter/scripts/extract_job.py
     [ -f /opt/data/skills/cv-tailor/references/master-cv.md ] || \

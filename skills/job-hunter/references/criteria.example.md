@@ -7,6 +7,7 @@
 - Digest language: English (or Spanish — e.g., `es-CL`, `es-ES`, `en-US`)
 - Minimum match score to include: `65%`
 - Silent when no new matches are found: `false`
+- Generated CV retention: delete `applied`/`dismissed` CV folders on next cron run; auto-prune unconfirmed `prepared` drafts after `3` days (`cleanup_cvs.py --max-age-days 3`)
 - Optional Git CV repo sync before runs: none (or `/opt/data/OnlineResume`)
 
 ## Target Roles (0–3 years experience)

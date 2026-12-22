@@ -33,20 +33,21 @@ inside WhatsApp, Telegram, or Discord.
 
 ---
 
-### Human-in-the-Loop Reply
+### Human-in-the-Loop Reply (Proactive PDF Delivery)
 
 > **User:**
 > `no 3`
-> `yes 1`
+> `I'm going to apply to #1`
 
 > **Hermes:**
+> *[Attaches `CV_Apex_Industrial.pdf` natively in chat via `MEDIA:/opt/data/workspace/generated-cvs/2026-04-12_apex-industrial_qa-coordinator/CV_Apex_Industrial.pdf`]*
+>
 > Dismissed #3 in `seen_jobs.json`.
 >
-> Tailored your CV for **Apex Industrial Components — Quality Assurance Coordinator**:
-> - **PDF:** `/opt/data/workspace/generated-cvs/2026-04-12_apex-industrial_qa-coordinator/CV_Apex_Industrial.pdf` *(validated: 1 page)*
+> Here is your tailored 1-page CV for **Apex Industrial Components — Quality Assurance Coordinator**:
 > - **Prioritized:** QA/QC inspection checklists, RCA/6M/Pareto defect analysis, and the Python KPI reporting pipeline.
 > - **Keywords covered:** QA/QC, CAPA, RCA, 6M, Pareto, ISO 9001, Python, KPI dashboards, ERP master data.
 > - **Honest gaps (not in your master CV):** Direct experience with Minitab and IATF 16949 automotive audits — be ready to mention your Python statistical analysis as a transferable alternative.
 > - **Recruiter note:**
 >   *"Hi [Name], I'm applying for the Quality Assurance Coordinator role at Apex Industrial. At Acme Manufacturing I led plant QA/QC inspections, standardized CAPA workflows, and built a Python KPI reporting pipeline that cut weekly reporting time by ~70%. Attached is my tailored resume—happy to connect."*
-> - Logged to `workspace/applications.csv` as `prepared`.
+> - Logged to `workspace/applications.csv` as `prepared`. Let me know once you submit (`applied`) so the next cron cleans up the temporary PDF folder automatically.

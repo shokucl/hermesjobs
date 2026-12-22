@@ -1,0 +1,41 @@
+# Local-only Docker Compose configuration for HermesJobs (NO personal server needed).
+# Works on macOS, Windows (Docker Desktop / WSL2), and Linux laptops/desktops.
+#
+# Quick start:
+#   1. Run `./setup.sh` and choose option 3 (Local Docker), OR manually:
+#        mkdir -p ./docker/data
+#        docker compose -f docker/docker-compose.local.yml run --rm hermes-cli setup
+#   2. Start an interactive local session whenever you want to search jobs or tailor CVs:
+#        docker compose -f docker/docker-compose.local.yml run --rm hermes-cli
+#   3. Your generated PDFs appear locally at:
+#        ./docker/data/workspace/generated-cvs/
+#
+# Optional: Want to run WhatsApp / Telegram / Discord while your PC is awake?
+#   docker compose -f docker/docker-compose.local.yml --profile gateway up -d
+#   docker compose -f docker/docker-compose.local.yml --profile gateway down
+
+services:
+  hermes-cli:
+    image: nousresearch/hermes-agent:latest
+    container_name: hermesjobs-local-cli
+    stdin_open: true
+    tty: true
+    environment:
+      - HERMES_HOME=/opt/data
+      - TZ=${TZ:-UTC}
+    volumes:
+      # Local persistent folder (no SELinux :Z suffix so macOS & Windows Docker Desktop work cleanly)
+      - ./data:/opt/data
+
+  hermes-gateway:
+    image: nousresearch/hermes-agent:latest
+    container_name: hermesjobs-local-gateway
+    profiles: ["gateway"]
+    command: ["gateway", "run"]
+    environment:
+      - HERMES_HOME=/opt/data
+      - TZ=${TZ:-UTC}
+    volumes:
+      - ./data:/opt/data
+    ports:
+      - "127.0.0.1:9119:9119"
