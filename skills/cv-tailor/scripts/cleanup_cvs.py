@@ -43,6 +43,8 @@ DONE_STATUSES = {
     "enviada",
     "enviado",
     "enviada_no_respuesta",
+    "enviado_plataforma",
+    "enviada_plataforma",
     "dismissed",
     "descartado",
     "descartada",
@@ -60,6 +62,25 @@ DONE_STATUSES = {
     "hired",
     "contratado",
 }
+
+DONE_STATUS_PREFIXES = (
+    "applied",
+    "submitted",
+    "postulad",
+    "aplicad",
+    "enviad",
+    "dismissed",
+    "descartad",
+    "rejected",
+    "rechazad",
+    "entrevista",
+    "interview",
+)
+
+
+def is_done_status(status: str) -> bool:
+    norm = normalize_text(status)
+    return norm in DONE_STATUSES or any(norm.startswith(p) for p in DONE_STATUS_PREFIXES)
 
 LEGAL_STOPWORDS = {
     "sa",
@@ -291,7 +312,7 @@ def match_record_for_entry(
         role_tokens = tokenize(rec.get("role", ""), drop_legal=True)
         overlap_role = role_tokens & entry_tokens
         score = len(overlap_company) * 10 + len(overlap_role) * 3
-        if rec.get("status") in DONE_STATUSES:
+        if is_done_status(rec.get("status", "")):
             score += 1
         if score > best_score:
             best_score = score
@@ -344,7 +365,7 @@ def cleanup(
             status = matched["status"] if matched else "untracked"
 
             delete_reason: str | None = None
-            if status in DONE_STATUSES and age_hours >= applied_grace_hours:
+            if is_done_status(status) and age_hours >= applied_grace_hours:
                 delete_reason = f"status:{status}"
             elif max_age_days > 0 and age_hours >= max_age_days * 24.0:
                 delete_reason = f"expired_ttl(>={max_age_days:g}d, status={status})"
